@@ -36,11 +36,31 @@ func (s *Scheduler) worker(ctx context.Context, jobs <-chan string, wg *sync.Wai
 func (s *Scheduler) Run(ctx context.Context) {
 	jobs := make(chan string, len(s.URLs))
 	var wg sync.WaitGroup
-  		for w := 0; w < s.workers; w++ {
+	for w := 0; w < s.workers; w++ {
 		wg.Add(1)
 		go s.worker(ctx, jobs, &wg)
-    }
 	}
 	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
+	s.dispatch(ctx, jobs)
+	for {
+		select {
+		case <-ticker.C:
+			s.dispatch(ctx, jobs)
+		case <-ctx.Done():
+			close(jobs)
+			wg.Wait()
+			return
+		}
+	}
+}
+
+func (s *Scheduler) dispatch(ctx context.Context, jobs chan<- string) {
+	for _, url := range s.URLs {
+		select {
+		case jobs <- url:
+		case <-ctx.Done():
+			return
+		}
+	}
 }

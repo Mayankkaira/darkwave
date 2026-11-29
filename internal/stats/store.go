@@ -1,6 +1,8 @@
 package stats
 
 import (
+	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -44,6 +46,9 @@ func NewStore() *StatsStore {
 
 func (s *StatsStore) Record(result probe.Result) {
 	s.mu.Lock()
+	if errors.Is(result.Err, context.Canceled) {
+		return
+	}
 	defer s.mu.Unlock()
 	stats, ok := s.items[result.URL]
 	if !ok {

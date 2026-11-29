@@ -4,10 +4,13 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/signal"
+	"slices"
 	"sync"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
 	"github.com/Mayankkaira/darkwave/internal/probe"
@@ -16,7 +19,14 @@ import (
 )
 
 func printSnapshot(snap map[string]stats.URLStats) {
-
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+	fmt.Fprintln(w, "URL\tHEALTHY\tSTATUS\tCHECKS\tUPTIME\tAVG LATENCY")
+	for _, url := range slices.Sorted(maps.Keys(snap)) {
+		u := snap[url]
+		fmt.Fprintf(w, "%s\t%t\t%d\t%d\t%.1f%%\t%s\n", url, u.IsHealthy, u.LastStatus, u.TotalChecks, u.UpTimePercent(), u.AvgLatency().Round(time.Millisecond))
+	}
+	w.Flush()
+	fmt.Println()
 }
 
 func main() {
@@ -46,11 +56,12 @@ func main() {
 		select {
 		case <-ticker.C:
 			snap := store.Snapshot()
-			fmt.Println(snap)
+			printSnapshot(snap)
 		case <-ctx.Done():
 			wg.Wait()
 			snap := store.Snapshot()
-			fmt.Println(snap)
+			fmt.Println()
+			printSnapshot(snap)
 			return
 		}
 	}
