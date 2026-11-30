@@ -21,7 +21,8 @@ type Client struct {
 }
 
 func NewClient(timeout time.Duration) *Client {
-	return &Client{httpClient: &http.Client{Timeout: timeout}}
+	transport := newTransport()
+	return &Client{httpClient: &http.Client{Transport: transport, Timeout: timeout}}
 }
 
 func (c *Client) Check(ctx context.Context, url string) Result {
@@ -30,13 +31,16 @@ func (c *Client) Check(ctx context.Context, url string) Result {
 	if err != nil {
 		return Result{URL: url, Latency: time.Since(start), Err: err, CheckedAt: start}
 	}
+	req.Header.Set("User-Agent", "darkwave/1.0")
 	resp, err := c.httpClient.Do(req)
 	latency := time.Since(start)
 	if err != nil {
 		return Result{URL: url, Latency: latency, Err: err, CheckedAt: start}
 	}
-	io.Copy(io.Discard, resp.Body)
-	defer resp.Body.Close()
+	defer func() {
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+	}()
 	if resp.StatusCode >= 300 || resp.StatusCode < 200 {
 		return Result{URL: url, StatusCode: resp.StatusCode, Latency: latency, Err: fmt.Errorf("unexpected status code %d", resp.StatusCode), CheckedAt: start}
 	}

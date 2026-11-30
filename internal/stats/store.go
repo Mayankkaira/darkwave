@@ -45,10 +45,10 @@ func NewStore() *StatsStore {
 }
 
 func (s *StatsStore) Record(result probe.Result) {
-	s.mu.Lock()
 	if errors.Is(result.Err, context.Canceled) {
 		return
 	}
+	s.mu.Lock()
 	defer s.mu.Unlock()
 	stats, ok := s.items[result.URL]
 	if !ok {

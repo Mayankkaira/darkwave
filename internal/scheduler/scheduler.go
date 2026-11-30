@@ -46,7 +46,9 @@ func (s *Scheduler) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ticker.C:
-			s.dispatch(ctx, jobs)
+			if len(jobs) == 0 {
+				s.dispatch(ctx, jobs)
+			}
 		case <-ctx.Done():
 			close(jobs)
 			wg.Wait()
