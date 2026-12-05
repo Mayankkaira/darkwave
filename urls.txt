@@ -1,0 +1,19 @@
+# Healthy production targets (tests basic 200 OK + TLS)
+https://example.com
+https://www.google.com
+https://github.com
+https://www.cloudflare.com
+
+# Same-host endpoints (tests MaxIdleConnsPerHost socket reuse)
+https://httpbin.org/get
+https://httpbin.org/status/200
+
+# Specific HTTP status codes (tests non-2xx handling)
+https://httpbin.org/status/404
+https://httpbin.org/status/500
+https://httpstat.us/503
+
+# Latency, redirects & network failure paths
+https://httpbin.org/delay/2
+https://httpbin.org/redirect/2
+https://unreachable.localhost
