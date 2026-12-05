@@ -172,7 +172,3 @@ darkwave/
 4. The store keeps per-URL counters (checks, successes, failures, total latency, last status, last error) behind a `sync.RWMutex`.
 5. A separate ticker in `main` takes a copy of the store via `Snapshot()` and prints the table, so printing never blocks probing.
 6. On `SIGINT`/`SIGTERM`, the context is cancelled, the job channel is closed, workers finish, and a final snapshot is printed.
-
-## License
-
-Add a license of your choice (MIT is a common pick for projects like this).
