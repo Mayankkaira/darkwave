@@ -1,0 +1,17 @@
+# Compiled binaries
+/darkwave
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Go test & build artifacts
+*.test
+*.out
+coverage.txt
+
+# Local environment / editor files
+.env
+.vscode/
+.idea/

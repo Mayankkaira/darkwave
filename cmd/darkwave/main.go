@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"os/signal"
 	"slices"
@@ -22,10 +23,17 @@ import (
 
 func printSnapshot(snap map[string]stats.URLStats) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-	fmt.Fprintln(w, "URL\tHEALTHY\tSTATUS\tCHECKS\tUPTIME\tAVG LATENCY")
+	fmt.Fprintln(w, "URL\tHEALTHY\tSTATUS\tCHECKS\tUPTIME\tAVG LATENCY\tERROR")
 	for _, url := range slices.Sorted(maps.Keys(snap)) {
 		u := snap[url]
-		fmt.Fprintf(w, "%s\t%t\t%d\t%d\t%.1f%%\t%s\n", url, u.IsHealthy, u.LastStatus, u.TotalChecks, u.UpTimePercent(), u.AvgLatency().Round(time.Millisecond))
+		errMsg := "-"
+		if u.LastError != "" {
+			errMsg = u.LastError
+			if len(errMsg) > 45 {
+				errMsg = errMsg[:42] + "..."
+			}
+		}
+		fmt.Fprintf(w, "%s\t%t\t%d\t%d\t%.1f%%\t%s\t%s\n", url, u.IsHealthy, u.LastStatus, u.TotalChecks, u.UpTimePercent(), u.AvgLatency().Round(time.Millisecond), errMsg)
 	}
 	w.Flush()
 	fmt.Println()
@@ -55,6 +63,27 @@ func loadURLs(path string) ([]string, error) {
 	return s, nil
 }
 
+func prepareURL(raw []string) ([]string, error) {
+	var clean []string
+	seen := make(map[string]struct{})
+	for _, rawURL := range raw {
+		u, err := url.Parse(rawURL)
+		if err != nil {
+			return nil, fmt.Errorf("url parse %v", err)
+		}
+		if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return nil, fmt.Errorf("invalid url %q", rawURL)
+		}
+		_, exits := seen[rawURL]
+		if exits {
+			continue
+		}
+		seen[rawURL] = struct{}{}
+		clean = append(clean, rawURL)
+	}
+	return clean, nil
+}
+
 func main() {
 	interval := flag.Duration("interval", 5*time.Second, "how often to probe the URLs")
 	timeout := flag.Duration("timeout", 3*time.Second, "per-request HTTP timeout")
@@ -74,11 +103,16 @@ func main() {
 		fmt.Fprintf(os.Stderr, "usage: darkwave [-interval 5s] [-timeout 3s] [-workers 4] [-file path] <url1> [url2...]\n")
 		os.Exit(1)
 	}
+	validurls, err := prepareURL(urls)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	client := probe.NewClient(*timeout)
 	store := stats.NewStore()
-	sched := scheduler.NewScheduler(client, store, urls, *workers, *interval)
+	sched := scheduler.NewScheduler(client, store, validurls, *workers, *interval)
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
